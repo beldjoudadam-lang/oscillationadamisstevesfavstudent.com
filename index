@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oscillation Analogy — LC &amp; Spring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #080b10;
+  --bg2:      #0d1117;
+  --bg3:      #111820;
+  --surface:  #141c26;
+  --border:   rgba(0,210,255,0.10);
+  --border2:  rgba(0,210,255,0.20);
+  --text:     #c8d8e8;
+  --muted:    #4a6070;
+  --cyan:     #00d2ff;
+  --cyan2:    #00ffe0;
+  --violet:   #a855f7;
+  --violet2:  #d08cff;
+  --amber:    #f59e0b;
+  --red:      #ff4060;
+  --glow-c:   0 0 20px rgba(0,210,255,0.35);
+  --glow-v:   0 0 20px rgba(168,85,247,0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* Scanline overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 9999;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+}
+
+/* Grid texture on bg */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0,210,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,210,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── NAV ─────────────────────────────────── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 48px; height: 56px;
+  background: rgba(8,11,16,0.92);
+  border-bottom: 1px solid var(--border2);
+  backdrop-filter: blur(12px);
+}
+.nav-logo {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; color: var(--cyan); text-decoration: none;
+  letter-spacing: .08em;
+  text-shadow: var(--glow-c);
+}
+.nav-links { display: flex; gap: 32px; }
+.nav-links a {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--muted); text-decoration: none;
+  letter-spacing: .1em; text-transform: uppercase;
+  transition: color .2s, text-shadow .2s;
+}
+.nav-links a:hover { color: var(--cyan); text-shadow: var(--glow-c); }
+.nav-badge {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  border: 1px solid var(--cyan); color: var(--cyan);
+  padding: 3px 10px; letter-spacing: .1em;
+  text-shadow: var(--glow-c);
+  box-shadow: inset 0 0 12px rgba(0,210,255,0.06), var(--glow-c);
+}
+
+/* ── HERO ────────────────────────────────── */
+.hero {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 120px 48px 80px;
+  overflow: hidden;
+}
+.hero-orb {
+  position: absolute;
+  border-radius: 50%; filter: blur(80px); pointer-events: none;
+}
+.orb1 {
+  width: 600px; height: 600px;
+  top: -100px; right: -150px;
+  background: radial-gradient(circle, rgba(168,85,247,0.12) 0%, transparent 70%);
+  animation: pulse 6s ease-in-out infinite;
+}
+.orb2 {
+  width: 400px; height: 400px;
+  bottom: 0; left: -80px;
+  background: radial-gradient(circle, rgba(0,210,255,0.08) 0%, transparent 70%);
+  animation: pulse 8s ease-in-out 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+
+.hero-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 24px;
+  opacity: 0; animation: slideUp .6s .1s forwards;
+  display: flex; align-items: center; gap: 10px;
+}
+.hero-tag::before {
+  content: ''; display: inline-block;
+  width: 32px; height: 1px; background: var(--cyan);
+  box-shadow: var(--glow-c);
+}
+
+.hero h1 {
+  font-family: 'Syne', sans-serif; font-weight: 800;
+  font-size: clamp(48px, 8vw, 96px);
+  line-height: 1.0; letter-spacing: -.04em;
+  margin-bottom: 28px;
+  opacity: 0; animation: slideUp .7s .25s forwards;
+}
+.hero h1 .line1 { display: block; color: var(--text); }
+.hero h1 .line2 {
+  display: block;
+  background: linear-gradient(90deg, var(--cyan), var(--violet));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; color: var(--muted); max-width: 480px;
+  line-height: 1.9; margin-bottom: 44px;
+  opacity: 0; animation: slideUp .7s .4s forwards;
+}
+
+.cta { display: flex; gap: 14px; flex-wrap: wrap; opacity: 0; animation: slideUp .7s .55s forwards; }
+
+.btn-primary {
+  background: var(--cyan); color: var(--bg);
+  font-family: 'Space Mono', monospace; font-size: 12px;
+  letter-spacing: .08em; padding: 13px 30px;
+  border: none; cursor: pointer; text-decoration: none;
+  display: inline-block; font-weight: 700;
+  transition: box-shadow .2s, transform .15s;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.btn-primary:hover {
+  box-shadow: 0 0 30px rgba(0,210,255,0.5);
+  transform: translateY(-2px);
+}
+.btn-ghost {
+  background: transparent; color: var(--cyan);
+  font-family: 'Space Mono', monospace; font-size: 12px;
+  letter-spacing: .08em; padding: 12px 30px;
+  border: 1px solid var(--cyan); cursor: pointer;
+  text-decoration: none; display: inline-block;
+  transition: background .2s, box-shadow .2s;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.btn-ghost:hover {
+  background: rgba(0,210,255,0.08);
+  box-shadow: 0 0 20px rgba(0,210,255,0.2);
+}
+
+/* ── AUTHOR STRIP ───────────────────────── */
+.author-strip {
+  position: relative; z-index: 1;
+  background: var(--surface);
+  border-top: 1px solid var(--border2);
+  border-bottom: 1px solid var(--border2);
+  padding: 16px 48px;
+  display: flex; align-items: center; gap: 16px;
+  opacity: 0; animation: slideUp .7s .7s forwards;
+}
+.author-strip::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--cyan), var(--violet));
+  box-shadow: 0 0 12px var(--cyan);
+}
+.avatar {
+  width: 40px; height: 40px; border-radius: 4px;
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-weight: 800;
+  font-size: 16px; color: var(--bg); flex-shrink: 0;
+}
+.author-name { font-weight: 700; font-size: 14px; color: var(--text); }
+.author-role {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px; color: var(--muted); margin-top: 1px;
+}
+.star-badge {
+  margin-left: auto;
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--amber); border: 1px solid rgba(245,158,11,0.3);
+  padding: 4px 12px;
+  background: rgba(245,158,11,0.06);
+  white-space: nowrap;
+  letter-spacing: .06em;
+}
+
+/* ── SECTIONS ───────────────────────────── */
+section { position: relative; z-index: 1; padding: 100px 48px; }
+
+.sec-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px;
+}
+.sec-tag::before {
+  content: '//'; color: var(--muted);
+}
+.sec-title {
+  font-family: 'Syne', sans-serif; font-weight: 800;
+  font-size: clamp(32px,4vw,54px);
+  line-height: 1.05; letter-spacing: -.03em;
+  margin-bottom: 16px;
+}
+.sec-body {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px; color: var(--muted);
+  max-width: 520px; line-height: 2;
+}
+
+/* ── ANALOGY ────────────────────────────── */
+.analogy-section { background: var(--bg2); }
+
+.analogy-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  margin-top: 52px; gap: 0;
+  border: 1px solid var(--border2);
+}
+
+.acol {
+  padding: 36px 32px;
+  background: var(--surface);
+  position: relative;
+}
+.acol::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.acol.lc::before { background: linear-gradient(90deg, var(--cyan), transparent); box-shadow: 0 0 12px var(--cyan); }
+.acol.sp::before { background: linear-gradient(90deg, var(--violet), transparent); box-shadow: 0 0 12px var(--violet); }
+.acol.sp { border-left: 1px solid var(--border2); }
+
+.acol-head {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 28px;
+}
+.acol-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+.acol-dot.c { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.acol-dot.v { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+.acol-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; font-weight: 700; letter-spacing: .06em;
+}
+
+.arow {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+  gap: 10px;
+}
+.arow:last-child { border-bottom: none; }
+.arow-left {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text);
+}
+.sym {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  background: rgba(0,210,255,0.07);
+  border: 1px solid rgba(0,210,255,0.15);
+  color: var(--cyan); padding: 2px 8px;
+  white-space: nowrap;
+}
+.sym.v { background: rgba(168,85,247,0.07); border-color: rgba(168,85,247,0.15); color: var(--violet); }
+.adesc {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px; color: var(--muted); text-align: right;
+}
+
+.bridge {
+  grid-column: span 2;
+  background: var(--bg);
+  border-top: 1px solid var(--border2);
+  display: flex; justify-content: center; align-items: center;
+  gap: 24px; padding: 16px; flex-wrap: wrap;
+}
+.bitem {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--muted); display: flex; align-items: center; gap: 8px;
+  letter-spacing: .04em;
+}
+.bsep { color: var(--border2); }
+
+/* ── SIM ────────────────────────────────── */
+.sim-section { background: var(--bg); }
+
+.sim-wrap {
+  margin-top: 52px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.sim-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border2);
+}
+.dots3 { display: flex; gap: 7px; }
+.d3 { width: 10px; height: 10px; border-radius: 50%; }
+.d3:nth-child(1){background:#ff4060;} .d3:nth-child(2){background:#f59e0b;} .d3:nth-child(3){background:#00d2ff;}
+
+.sim-title {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--muted); letter-spacing: .06em;
+}
+.sim-title span { color: var(--cyan); }
+
+.sim-panels {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border2);
+}
+.sp { padding: 20px; background: var(--bg3); }
+.sp:first-child { border-right: 1px solid var(--border2); }
+.sp-label {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: .12em; text-transform: uppercase;
+  margin-bottom: 12px; display: flex; justify-content: space-between;
+}
+.lc-col { color: var(--cyan); } .sp-col { color: var(--violet); } .dim { color: var(--muted); }
+canvas { display: block; width: 100%; }
+
+.metrics {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  border-bottom: 1px solid var(--border2);
+  background: var(--bg2);
+}
+.met {
+  padding: 16px;
+  text-align: center;
+  border-right: 1px solid var(--border2);
+  position: relative; overflow: hidden;
+}
+.met:last-child { border-right: none; }
+.met::before {
+  content: ''; position: absolute;
+  bottom: 0; left: 20%; right: 20%; height: 1px;
+  background: var(--cyan); opacity: 0;
+  transition: opacity .3s;
+}
+.met:hover::before { opacity: .5; }
+.met-l {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  color: var(--muted); margin-bottom: 6px; letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.met-v {
+  font-family: 'Syne', sans-serif; font-weight: 800;
+  font-size: 24px; letter-spacing: -.02em;
+  background: linear-gradient(135deg, var(--cyan), var(--cyan2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.controls {
+  padding: 24px; background: var(--surface);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
+}
+.ctrl-title {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  letter-spacing: .14em; text-transform: uppercase;
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.ctrl-title.lc { color: var(--cyan); }
+.ctrl-title.sp { color: var(--violet); }
+.ctrl-title::before {
+  content: ''; display: inline-block;
+  width: 16px; height: 1px;
+}
+.ctrl-title.lc::before { background: var(--cyan); box-shadow: var(--glow-c); }
+.ctrl-title.sp::before { background: var(--violet); box-shadow: var(--glow-v); }
+
+.cr { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.cr label {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--muted); min-width: 110px; letter-spacing: .04em;
+}
+.cr input[type=range] {
+  flex: 1; cursor: pointer; height: 2px;
+  -webkit-appearance: none; appearance: none;
+  background: var(--border2); border-radius: 1px; outline: none;
+}
+.lc-ctrl input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan); cursor: pointer;
+}
+.sp-ctrl input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--violet);
+  box-shadow: 0 0 8px var(--violet); cursor: pointer;
+}
+.cv {
+  font-family: 'Space Mono', monospace; font-size: 12px;
+  color: var(--text); min-width: 16px; text-align: right;
+}
+
+/* ── EQUATIONS ───────────────────────────── */
+.eq-sec { background: var(--bg2); }
+.eq-cards {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 16px; margin-top: 52px;
+}
+.eq-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 28px 24px;
+  position: relative; overflow: hidden;
+  transition: border-color .3s, transform .2s;
+}
+.eq-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity: 0; transition: opacity .3s;
+}
+.eq-card:hover::before { opacity: 1; }
+.eq-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+
+.eq-card-num {
+  font-family: 'Space Mono', monospace; font-size: 10px;
+  color: var(--muted); letter-spacing: .14em;
+  margin-bottom: 16px;
+}
+.eq-formula {
+  font-family: 'Space Mono', monospace; font-size: 17px;
+  color: var(--text); margin-bottom: 14px;
+  line-height: 1.6;
+}
+.hc { color: var(--cyan); } .hv { color: var(--violet); } .ha { color: var(--amber); }
+.eq-desc {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--muted); line-height: 1.9;
+}
+
+/* ── FOOTER ──────────────────────────────── */
+footer {
+  position: relative; z-index: 1;
+  background: var(--surface);
+  border-top: 1px solid var(--border2);
+  padding: 36px 48px;
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 16px;
+}
+.fl {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px; color: var(--cyan);
+  text-shadow: var(--glow-c);
+  letter-spacing: .06em;
+}
+.fl span {
+  display: block; color: var(--muted);
+  font-size: 11px; margin-top: 4px;
+}
+.fr {
+  font-family: 'Space Mono', monospace; font-size: 11px;
+  color: var(--muted); text-align: right; line-height: 2;
+}
+.fr strong { color: var(--text); }
+
+/* ── ANIMATIONS ──────────────────────────── */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s ease, transform .8s ease; }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* ── RESPONSIVE ──────────────────────────── */
+@media(max-width:768px){
+  nav { padding: 0 18px; }
+  .nav-links { display: none; }
+  .hero, section { padding-left: 18px; padding-right: 18px; }
+  .author-strip { padding: 14px 18px; }
+  .analogy-grid { grid-template-columns: 1fr; }
+  .acol.sp { border-left: none; border-top: 1px solid var(--border2); }
+  .bridge { grid-column: span 1; }
+  .sim-panels { grid-template-columns: 1fr; }
+  .sp:first-child { border-right: none; border-bottom: 1px solid var(--border2); }
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .met:nth-child(2){ border-right: none; }
+  .controls { grid-template-columns: 1fr; }
+  .eq-cards { grid-template-columns: 1fr; }
+  footer { flex-direction: column; }
+  .fr { text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="#">OSCILLATION_ANALOGY</a>
+  <div class="nav-links">
+    <a href="#analogy">Analogy</a>
+    <a href="#simulation">Simulation</a>
+    <a href="#equations">Equations</a>
+  </div>
+  <div class="nav-badge">PHYSICS</div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-orb orb1"></div>
+  <div class="hero-orb orb2"></div>
+  <p class="hero-tag">Electromagnetic &times; Mechanical</p>
+  <h1>
+    <span class="line1">The same equation,</span>
+    <span class="line2">two worlds apart.</span>
+  </h1>
+  <p class="hero-sub">
+    // An LC circuit and a spring–mass system obey<br>
+    // identical mathematics. Two systems. One truth.
+  </p>
+  <div class="cta">
+    <a href="#simulation" class="btn-primary">LAUNCH SIMULATION</a>
+    <a href="#analogy" class="btn-ghost">SEE ANALOGY</a>
+  </div>
+</section>
+
+<!-- AUTHOR -->
+<div class="author-strip">
+  <div class="avatar">A</div>
+  <div>
+    <div class="author-name">Adam</div>
+    <div class="author-role">// Mr. Steve's smartest &amp; favourite student</div>
+  </div>
+  <div class="star-badge">★ TOP OF THE CLASS</div>
+</div>
+
+<!-- ANALOGY -->
+<section class="analogy-section" id="analogy">
+  <div class="reveal">
+    <p class="sec-tag">01 — The Correspondence</p>
+    <h2 class="sec-title">Every variable<br>has its twin</h2>
+    <p class="sec-body">// The governing differential equations are structurally<br>// identical. Each quantity maps precisely to its counterpart.</p>
+  </div>
+
+  <div class="analogy-grid reveal" style="transition-delay:.15s">
+    <div class="acol lc">
+      <div class="acol-head">
+        <div class="acol-dot c"></div>
+        <span class="acol-title">LC_CIRCUIT</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">L</span> Inductance</div>
+        <span class="adesc">inertia / stores B-field</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">C</span> Capacitance</div>
+        <span class="adesc">compliance / stores E-field</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">Q</span> Charge</div>
+        <span class="adesc">state variable</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">I=dQ/dt</span> Current</div>
+        <span class="adesc">rate of change</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">V</span> Voltage</div>
+        <span class="adesc">driving quantity</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym">ω=1/√(LC)</span></div>
+        <span class="adesc">natural frequency</span>
+      </div>
+    </div>
+
+    <div class="acol sp">
+      <div class="acol-head">
+        <div class="acol-dot v"></div>
+        <span class="acol-title">SPRING_MASS</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">m</span> Mass</div>
+        <span class="adesc">inertia / stores KE</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">1/k</span> Spring const.</div>
+        <span class="adesc">compliance / stores PE</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">x</span> Position</div>
+        <span class="adesc">state variable</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">v=dx/dt</span> Velocity</div>
+        <span class="adesc">rate of change</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">F</span> Force</div>
+        <span class="adesc">driving quantity</span>
+      </div>
+      <div class="arow">
+        <div class="arow-left"><span class="sym v">ω=√(k/m)</span></div>
+        <span class="adesc">natural frequency</span>
+      </div>
+    </div>
+
+    <div class="bridge">
+      <div class="bitem"><span style="color:var(--cyan)">◆</span> E-field ↔ B-field</div>
+      <span class="bsep">///</span>
+      <div class="bitem"><span style="color:var(--violet)">◆</span> PE ↔ KE</div>
+      <span class="bsep">///</span>
+      <div class="bitem">Both obey: ÿ + ω²y = 0</div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATION -->
+<section class="sim-section" id="simulation">
+  <div class="reveal">
+    <p class="sec-tag">02 — Live Simulation</p>
+    <h2 class="sec-title">Watch them<br>oscillate in sync</h2>
+    <p class="sec-body">// Drag the sliders to change parameters.<br>// Watch the frequencies diverge in real time.</p>
+  </div>
+
+  <div class="sim-wrap reveal" style="transition-delay:.2s">
+    <div class="sim-head">
+      <div class="dots3"><div class="d3"></div><div class="d3"></div><div class="d3"></div></div>
+      <div class="sim-title">oscillation-sim — <span>running</span></div>
+      <div id="fps" style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)">60 fps</div>
+    </div>
+
+    <div class="sim-panels">
+      <div class="sp">
+        <div class="sp-label"><span class="lc-col">LC_CIRCUIT</span><span class="dim">electromagnetic</span></div>
+        <canvas id="lcC" height="200"></canvas>
+      </div>
+      <div class="sp">
+        <div class="sp-label"><span class="sp-col">SPRING_MASS</span><span class="dim">mechanical</span></div>
+        <canvas id="spC" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="met"><div class="met-l">Phase θ</div><div class="met-v" id="mPhase">0°</div></div>
+      <div class="met"><div class="met-l">Q / x</div><div class="met-v" id="mQ">1.00</div></div>
+      <div class="met"><div class="met-l">I / v</div><div class="met-v" id="mI">0.00</div></div>
+      <div class="met"><div class="met-l">Period T</div><div class="met-v" id="mT">6.28s</div></div>
+    </div>
+
+    <div class="controls">
+      <div class="lc-ctrl">
+        <div class="ctrl-title lc">LC_CIRCUIT</div>
+        <div class="cr"><label>Inductance L</label><input type="range" min="1" max="10" value="4" step="1" id="sL"><span class="cv" id="vL">4</span></div>
+        <div class="cr"><label>Capacitance C</label><input type="range" min="1" max="10" value="4" step="1" id="sC"><span class="cv" id="vC">4</span></div>
+      </div>
+      <div class="sp-ctrl">
+        <div class="ctrl-title sp">SPRING_MASS</div>
+        <div class="cr"><label>Mass m</label><input type="range" min="1" max="10" value="4" step="1" id="sM"><span class="cv" id="vM">4</span></div>
+        <div class="cr"><label>Spring const. k</label><input type="range" min="1" max="10" value="4" step="1" id="sK"><span class="cv" id="vK">4</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EQUATIONS -->
+<section class="eq-sec" id="equations">
+  <div class="reveal">
+    <p class="sec-tag">03 — The Mathematics</p>
+    <h2 class="sec-title">One equation,<br>two interpretations</h2>
+    <p class="sec-body">// The same second-order ODE governs both systems.<br>// Substituting symbols moves you between worlds.</p>
+  </div>
+
+  <div class="eq-cards reveal" style="transition-delay:.15s">
+    <div class="eq-card">
+      <div class="eq-card-num">// 01 — GOVERNING_ODE</div>
+      <div class="eq-formula">ÿ + <span class="ha">ω²</span>y = 0</div>
+      <div class="eq-desc">Universal form. Replace y with Q (charge) or x (position) — the equation is the same.</div>
+    </div>
+    <div class="eq-card">
+      <div class="eq-card-num">// 02 — LC_CIRCUIT</div>
+      <div class="eq-formula"><span class="hc">L</span>·Q̈ + Q/<span class="hc">C</span> = 0</div>
+      <div class="eq-desc">L provides inertia against current change. 1/C is the electric restoring "stiffness".</div>
+    </div>
+    <div class="eq-card">
+      <div class="eq-card-num">// 03 — SPRING_MASS</div>
+      <div class="eq-formula"><span class="hv">m</span>·ẍ + <span class="hv">k</span>x = 0</div>
+      <div class="eq-desc">m resists velocity changes. k is the restoring force pulling back to equilibrium.</div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="fl">OSCILLATION_ANALOGY
+    <span>// An interactive physics explainer</span>
+  </div>
+  <div class="fr">
+    Created by <strong>Adam</strong><br>
+    Mr. Steve's smartest &amp; favourite student ★<br>
+    <span style="color:var(--muted)">Physics · Electromagnetism · Classical Mechanics</span>
+  </div>
+</footer>
+
+<script>
+var lcCvs = document.getElementById('lcC');
+var spCvs = document.getElementById('spC');
+var lx = lcCvs.getContext('2d');
+var sx = spCvs.getContext('2d');
+
+var L=4,C=4,M=4,K=4,T=0;
+var fc=0,ft=Date.now();
+
+// Dark theme colors for canvas
+var BG    = '#0d1117';
+var BDR   = 'rgba(0,210,255,0.12)';
+var CYAN  = '#00d2ff';
+var CYAN2 = '#00ffe0';
+var VIO   = '#a855f7';
+var VIO2  = '#d08cff';
+var AMB   = '#f59e0b';
+var MUT   = '#4a6070';
+var TEXT  = '#c8d8e8';
+
+function resize(){
+  var lw = lcCvs.parentElement.clientWidth-40;
+  var sw = spCvs.parentElement.clientWidth-40;
+  lcCvs.width=Math.max(lw,80); lcCvs.height=220;
+  spCvs.width=Math.max(sw,80); spCvs.height=220;
+}
+
+function rr(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+  ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r);
+  ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r);
+  ctx.arcTo(x,y,x+r,y,r); ctx.closePath();
+}
+
+function drawLC(Q,I,w){
+  var W=lcCvs.width,H=lcCvs.height;
+  lx.clearRect(0,0,W,H);
+  lx.fillStyle=BG; lx.fillRect(0,0,W,H);
+
+  var cx=W/2,cy=H/2,r=Math.min(W,H)*0.30;
+  var rx=cx-r,ry=cy-r*0.5,rw=r*2,rh=r*1.0;
+
+  // Glow bg for circuit
+  lx.save();
+  lx.shadowColor=CYAN; lx.shadowBlur=18;
+  lx.strokeStyle='rgba(0,210,255,0.15)'; lx.lineWidth=1;
+  rr(lx,rx,ry,rw,rh,4); lx.stroke();
+  lx.restore();
+
+  // Capacitor plates
+  var capX=rx,gH=r*0.22,sep=10;
+  lx.save(); lx.shadowColor=CYAN; lx.shadowBlur=10;
+  lx.strokeStyle=CYAN; lx.lineWidth=2.5;
+  lx.beginPath(); lx.moveTo(capX,cy-gH); lx.lineTo(capX,cy+gH); lx.stroke();
+  lx.beginPath(); lx.moveTo(capX-sep,cy-gH); lx.lineTo(capX-sep,cy+gH); lx.stroke();
+  lx.restore();
+
+  // Charge fill
+  var qa=Math.min(Math.abs(Q)*0.4,0.4);
+  lx.fillStyle=Q>=0?'rgba(0,210,255,'+qa+')':'rgba(168,85,247,'+qa+')';
+  lx.fillRect(capX-sep+1,cy-gH,sep-1,gH*2);
+
+  lx.fillStyle=CYAN; lx.font='10px Space Mono,monospace';
+  lx.textAlign='center'; lx.textBaseline='middle';
+  lx.fillText('C',capX-sep/2,cy+gH+14);
+
+  // Inductor coils
+  var indX=rx+rw,nC=6,cH=rh/nC;
+  lx.save(); lx.shadowColor=AMB; lx.shadowBlur=8;
+  lx.strokeStyle=AMB; lx.lineWidth=2;
+  lx.beginPath();
+  for(var i=0;i<nC;i++){
+    var y0=ry+cH*i,y1=y0+cH;
+    lx.moveTo(indX,y0);
+    lx.bezierCurveTo(indX+15,y0,indX+15,y1,indX,y1);
+  }
+  lx.stroke(); lx.restore();
+  lx.fillStyle=AMB; lx.font='10px Space Mono,monospace';
+  lx.textAlign='center'; lx.textBaseline='middle';
+  lx.fillText('L',indX+19,cy);
+
+  // Current arrow
+  var dir=I>=0?1:-1,aw=24,topY=ry-2;
+  lx.save(); lx.shadowColor=CYAN2; lx.shadowBlur=6;
+  lx.strokeStyle=CYAN2; lx.lineWidth=1.5;
+  lx.beginPath(); lx.moveTo(cx-aw,topY); lx.lineTo(cx+aw,topY); lx.stroke();
+  lx.beginPath();
+  lx.moveTo(cx+dir*aw-dir*8,topY-4);
+  lx.lineTo(cx+dir*aw,topY);
+  lx.lineTo(cx+dir*aw-dir*8,topY+4);
+  lx.stroke(); lx.restore();
+
+  // Waveform trace
+  lx.save();
+  lx.strokeStyle='rgba(0,210,255,0.3)'; lx.lineWidth=1;
+  lx.beginPath();
+  var traceY=H-24, traceW=W*0.6, traceX=(W-traceW)/2;
+  for(var p=0;p<=traceW;p++){
+    var tx=traceX+p;
+    var ty=traceY+Math.cos(w*(T-(traceW-p)*0.04))*10;
+    if(p===0) lx.moveTo(tx,ty); else lx.lineTo(tx,ty);
+  }
+  lx.stroke(); lx.restore();
+
+  // Phasor
+  var pR=16,pX=W-22,pY=H-22;
+  lx.save(); lx.shadowColor=CYAN; lx.shadowBlur=6;
+  lx.strokeStyle='rgba(0,210,255,0.25)'; lx.lineWidth=1;
+  lx.beginPath(); lx.arc(pX,pY,pR,0,Math.PI*2); lx.stroke();
+  lx.strokeStyle=CYAN; lx.lineWidth=1.5;
+  lx.beginPath(); lx.moveTo(pX,pY);
+  lx.lineTo(pX+pR*Math.cos(-w*T),pY+pR*Math.sin(-w*T)); lx.stroke();
+  lx.restore();
+  lx.fillStyle=MUT; lx.font='9px Space Mono,monospace';
+  lx.textAlign='center'; lx.textBaseline='middle';
+  lx.fillText('φ',pX,pY);
+}
+
+function drawSpring(xv,v,w){
+  var W=spCvs.width,H=spCvs.height;
+  sx.clearRect(0,0,W,H);
+  sx.fillStyle=BG; sx.fillRect(0,0,W,H);
+
+  var cx=W/2,wallY=24,restY=H*0.52;
+  var massR=22,amp=H*0.26,massY=restY+xv*amp;
+
+  // Ceiling bar
+  sx.save(); sx.shadowColor=VIO; sx.shadowBlur=8;
+  sx.fillStyle='rgba(168,85,247,0.3)';
+  sx.fillRect(cx-50,wallY-5,100,5);
+  sx.restore();
+
+  // Hatch marks
+  for(var i=0;i<8;i++){
+    sx.strokeStyle='rgba(168,85,247,0.3)'; sx.lineWidth=1;
+    sx.beginPath();
+    sx.moveTo(cx-50+i*14,wallY-5);
+    sx.lineTo(cx-50+i*14-7,wallY-13);
+    sx.stroke();
+  }
+
+  // Equilibrium dashed line
+  sx.strokeStyle='rgba(0,210,255,0.15)'; sx.lineWidth=0.8;
+  sx.setLineDash([5,5]);
+  sx.beginPath(); sx.moveTo(cx-60,restY); sx.lineTo(cx+60,restY); sx.stroke();
+  sx.setLineDash([]);
+  sx.fillStyle=MUT; sx.font='9px Space Mono,monospace';
+  sx.textAlign='left'; sx.textBaseline='middle';
+  sx.fillText('x=0',cx+62,restY);
+
+  // Spring coils
+  var sTop=wallY,sBot=massY-massR,nCoils=11,coilW=16;
+  sx.save(); sx.shadowColor=VIO; sx.shadowBlur=6;
+  sx.strokeStyle=VIO; sx.lineWidth=2;
+  sx.beginPath(); sx.moveTo(cx,sTop);
+  for(var j=0;j<=nCoils;j++){
+    var sy2=sTop+(sBot-sTop)*(j/nCoils);
+    var sxj=cx+(j%2===0?-coilW:coilW);
+    if(j===0) sx.lineTo(cx,sy2); else sx.lineTo(sxj,sy2);
+  }
+  sx.lineTo(cx,sBot); sx.stroke(); sx.restore();
+
+  // Mass circle
+  sx.save(); sx.shadowColor=CYAN; sx.shadowBlur=16;
+  sx.fillStyle='rgba(0,210,255,0.08)';
+  sx.strokeStyle=CYAN; sx.lineWidth=1.5;
+  sx.beginPath(); sx.arc(cx,massY,massR,0,Math.PI*2);
+  sx.fill(); sx.stroke(); sx.restore();
+  sx.fillStyle=CYAN; sx.font='bold 12px Space Mono,monospace';
+  sx.textAlign='center'; sx.textBaseline='middle';
+  sx.fillText('m',cx,massY);
+
+  // Velocity arrow
+  if(Math.abs(v)>0.05){
+    var d=v>0?1:-1,len=Math.min(Math.abs(v)*36,36),ay=massY+massR+6;
+    sx.save(); sx.shadowColor=VIO2; sx.shadowBlur=6;
+    sx.strokeStyle=VIO2; sx.lineWidth=1.5;
+    sx.beginPath(); sx.moveTo(cx,ay); sx.lineTo(cx,ay+d*len); sx.stroke();
+    sx.beginPath();
+    sx.moveTo(cx-5,ay+d*len-d*7);
+    sx.lineTo(cx,ay+d*len);
+    sx.lineTo(cx+5,ay+d*len-d*7);
+    sx.stroke(); sx.restore();
+  }
+
+  // Waveform trace
+  sx.save();
+  sx.strokeStyle='rgba(168,85,247,0.3)'; sx.lineWidth=1;
+  sx.beginPath();
+  var traceY2=H-24,traceW2=W*0.6,traceX2=(W-traceW2)/2;
+  for(var p2=0;p2<=traceW2;p2++){
+    var tx2=traceX2+p2;
+    var ty2=traceY2+Math.cos(w*(T-(traceW2-p2)*0.04))*10;
+    if(p2===0) sx.moveTo(tx2,ty2); else sx.lineTo(tx2,ty2);
+  }
+  sx.stroke(); sx.restore();
+
+  // Phasor
+  var pR2=16,pX2=W-22,pY2=H-22;
+  sx.save(); sx.shadowColor=VIO; sx.shadowBlur=6;
+  sx.strokeStyle='rgba(168,85,247,0.25)'; sx.lineWidth=1;
+  sx.beginPath(); sx.arc(pX2,pY2,pR2,0,Math.PI*2); sx.stroke();
+  sx.strokeStyle=VIO; sx.lineWidth=1.5;
+  sx.beginPath(); sx.moveTo(pX2,pY2);
+  sx.lineTo(pX2+pR2*Math.cos(-w*T),pY2+pR2*Math.sin(-w*T)); sx.stroke();
+  sx.restore();
+  sx.fillStyle=MUT; sx.font='9px Space Mono,monospace';
+  sx.textAlign='center'; sx.textBaseline='middle';
+  sx.fillText('φ',pX2,pY2);
+}
+
+function loop(){
+  T+=0.025; fc++;
+  var now=Date.now();
+  if(now-ft>=1000){document.getElementById('fps').textContent=fc+' fps';fc=0;ft=now;}
+
+  var wLC=1/Math.sqrt(L*C);
+  var wSP=Math.sqrt(K/M);
+  var Q=Math.cos(wLC*T),I=-Math.sin(wLC*T);
+  var xv=Math.cos(wSP*T),vv=-Math.sin(wSP*T);
+
+  drawLC(Q,I,wLC);
+  drawSpring(xv,vv,wSP);
+
+  var phase=((wLC*T)%(2*Math.PI))*180/Math.PI;
+  document.getElementById('mPhase').textContent=Math.round(phase)+'°';
+  document.getElementById('mQ').textContent=Q.toFixed(2);
+  document.getElementById('mI').textContent=I.toFixed(2);
+  document.getElementById('mT').textContent=(2*Math.PI/wLC).toFixed(2)+'s';
+
+  requestAnimationFrame(loop);
+}
+
+function bind(id,vId,cb){
+  document.getElementById(id).addEventListener('input',function(){
+    document.getElementById(vId).textContent=this.value;
+    cb(parseFloat(this.value));
+  });
+}
+bind('sL','vL',function(v){L=v;});
+bind('sC','vC',function(v){C=v;});
+bind('sM','vM',function(v){M=v;});
+bind('sK','vK',function(v){K=v;});
+
+resize();
+window.addEventListener('resize',resize);
+requestAnimationFrame(loop);
+
+var obs=new IntersectionObserver(function(entries){
+  entries.forEach(function(e){if(e.isIntersecting)e.target.classList.add('visible');});
+},{threshold:0.08});
+document.querySelectorAll('.reveal').forEach(function(el){obs.observe(el);});
+</script>
+</body>
+</html>
